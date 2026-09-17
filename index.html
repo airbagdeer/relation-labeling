@@ -29,7 +29,7 @@
   button { font:inherit; cursor:pointer; border:1px solid var(--line); background:var(--panel2);
            color:var(--fg); padding:6px 10px; border-radius:8px; }
   button:hover { border-color:var(--accent); }
-  button:focus-visible, input:focus-visible, select:focus-visible {
+  button:focus-visible, input:focus-visible {
     outline:2px solid var(--accent); outline-offset:2px; }
   .small { font-size:13px; }
   main { max-width:780px; margin:0 auto; padding:18px 16px 40px; }
@@ -59,6 +59,8 @@
   kbd { background:var(--panel2); border:1px solid var(--line); border-radius:4px; padding:0 5px;
         font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
   .sel kbd { background:transparent; border-color:rgba(255,255,255,.55); color:var(--accent-ink); }
+  .dk { width:100%; margin-top:10px; padding:11px; color:var(--muted); }
+  .dk.sel { background:var(--panel2); border-color:var(--accent); color:var(--fg); font-weight:600; }
   .nav { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:12px; flex-wrap:wrap; }
   .note { flex:1; min-width:150px; padding:8px 10px; border-radius:8px; border:1px solid var(--line);
           background:var(--panel); color:var(--fg); font:inherit; font-size:14px; }
@@ -67,10 +69,6 @@
           background:var(--panel2); }
   .part .k { color:var(--muted); font-size:12.5px; text-transform:uppercase; letter-spacing:.04em; padding-top:3px; }
   .part .v { font-weight:600; }
-  .demo { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px; margin:10px 0 16px; }
-  .demo label { display:grid; gap:4px; font-size:13.5px; color:var(--muted); min-width:0; }
-  select { width:100%; min-width:0; font:inherit; padding:9px 10px; border-radius:8px; border:1px solid var(--line);
-           background:var(--bg); color:var(--fg); }
   .storewarn { background:var(--warn); color:#fff; padding:5px 10px; border-radius:8px; font-size:12.5px; }
   #copyText { width:100%; height:170px; margin-top:10px; padding:10px 12px; border-radius:8px;
               border:1px solid var(--line); background:var(--bg); color:var(--fg); resize:vertical;
@@ -134,6 +132,7 @@
           <button data-v="machine"><span class="main"><kbd>M</kbd> Machine</span><span class="sub">LLM / rule-based script</span></button>
         </div>
       </div>
+      <button id="dontKnowBtn" class="dk"><kbd>D</kbd> I don't know — skip this one</button>
     </div>
     <div class="nav">
       <button id="back1"><kbd>←</kbd> Back</button>
@@ -187,19 +186,6 @@
   <!-- ------------------------------------------------------------ done -->
   <section id="s-done" class="panel" hidden>
     <h2>All done — thank you!</h2>
-    <p>Three optional background questions (they help us describe who rated):</p>
-    <div class="demo">
-      <label>Highest education
-        <select id="demoEdu"><option value="">prefer not to say</option><option>High school</option>
-          <option>Bachelor's (in progress or done)</option><option>Master's (in progress or done)</option>
-          <option>PhD (in progress or done)</option></select></label>
-      <label>English
-        <select id="demoEng"><option value="">prefer not to say</option><option>Native</option>
-          <option>Fluent</option><option>Intermediate</option></select></label>
-      <label>Search / NLP research background
-        <select id="demoBg"><option value="">prefer not to say</option><option>None</option>
-          <option>Some (courses, related work)</option><option>I work in this area</option></select></label>
-    </div>
     <p>Now click <b>Download results</b> (or <b>Copy results</b>) and send the file back.</p>
     <div class="start" style="margin-top:4px">
       <button id="exportBtn2" class="go">⬇ Download results</button>
@@ -215,7 +201,7 @@
 </main>
 <footer>
   <span id="meta"></span> · Keys: <kbd>1</kbd>–<kbd>5</kbd> (a) · <kbd>E</kbd> <kbd>U</kbd> <kbd>M</kbd> (b) ·
-  <kbd>←</kbd> <kbd>→</kbd> move · <a href="#" id="switchLink" class="muted">switch set</a> ·
+  <kbd>D</kbd> skip · <kbd>←</kbd> <kbd>→</kbd> move · <a href="#" id="switchLink" class="muted">switch set</a> ·
   <a href="#" id="resetLink" class="muted">start over</a>
 </footer>
 
@@ -245,7 +231,7 @@
   function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { STORAGE_OK = false; } }
 
   function fresh() {
-    return { stage: "part1", i1: 0, i2: 0, a1: {}, a2: {}, demo: {}, sawBridge: false,
+    return { stage: "part1", i1: 0, i2: 0, a1: {}, a2: {}, sawBridge: false,
              started: null, finished: null };
   }
   function keyFor(name) { return KEY_BASE + "_" + name; }
@@ -261,7 +247,10 @@
   // ------------------------------------------------------------------ bookkeeping
   function isNeed(v) { return v === 1 || v === 2 || v === 3 || v === 4 || v === 5; }
   function isWriter(v) { return v === "expert" || v === "user" || v === "machine"; }
-  function doneIn(state, id) { var r = state.a1[id]; return !!(r && isNeed(r.need) && isWriter(r.w)); }
+  function doneIn(state, id) {
+    var r = state.a1[id];
+    return !!(r && (r.unknown === true || (isNeed(r.need) && isWriter(r.w))));
+  }
   function done1(id) { return doneIn(S, id); }
   function done2In(state, id) { var r = state.a2[id]; return !!(r && (r.ok === 0 || r.ok === 1)); }
   function done2(id) { return done2In(S, id); }
@@ -292,8 +281,10 @@
   function renderPart1() {
     var it = P1[S.i1], rec = S.a1[it.id] || {};
     $("q1text").textContent = it.text;
-    markSelected($("rowN"), rec.need); markSelected($("rowW"), rec.w);
-    var needK = !isNeed(rec.need), needW = !isWriter(rec.w);
+    markSelected($("rowN"), rec.unknown ? null : rec.need);
+    markSelected($("rowW"), rec.unknown ? null : rec.w);
+    $("dontKnowBtn").classList.toggle("sel", rec.unknown === true);
+    var needK = !rec.unknown && !isNeed(rec.need), needW = !rec.unknown && !isWriter(rec.w);
     $("rowN").classList.toggle("active", needK);
     $("rowW").classList.toggle("active", !needK && needW);
     $("note1").value = rec.note || "";
@@ -315,10 +306,6 @@
     if (S.stage === "part1") renderPart1();
     else if (S.stage === "part2") renderPart2();
     else $("meta").textContent = SET.name + " · build " + DATA.build;
-    if (S.stage === "done") {
-      $("demoEdu").value = S.demo.education || ""; $("demoEng").value = S.demo.english || "";
-      $("demoBg").value = S.demo.background || "";
-    }
     save();
   }
   function goto(stage) {
@@ -369,11 +356,21 @@
   function answer1(field, value) {
     var it = P1[S.i1], wasDone = done1(it.id);
     var rec = Object.assign({}, S.a1[it.id] || {});
+    delete rec.unknown;                       // a rating replaces an earlier "I don't know"
     rec[field] = value;
     rec.note = $("note1").value || "";
     var next = Object.assign({}, S.a1); next[it.id] = rec; S.a1 = next;
     if (done1(it.id) && !wasDone && !rec.ms) { rec.ms = elapsed(); }
     if (!done1(it.id)) { renderPart1(); renderProgress(); save(); return; }
+    var j = nextOpen(P1, done1, S.i1);
+    if (j === -1) { goto(afterPart1()); return; }
+    S.i1 = j; shownAt = Date.now(); render();
+  }
+  function answerUnknown() {
+    var it = P1[S.i1], wasDone = done1(it.id);
+    var rec = { unknown: true, note: $("note1").value || "", ms: S.a1[it.id] && S.a1[it.id].ms };
+    if (!wasDone && !rec.ms) rec.ms = elapsed();
+    var next = Object.assign({}, S.a1); next[it.id] = rec; S.a1 = next;
     var j = nextOpen(P1, done1, S.i1);
     if (j === -1) { goto(afterPart1()); return; }
     S.i1 = j; shownAt = Date.now(); render();
@@ -404,7 +401,10 @@
     var base = { set: SET.name, build: DATA.build }, lines = [];
     P1.forEach(function (it) {
       var r = S.a1[it.id];
-      if (done1(it.id)) lines.push(Object.assign({}, base, { part: 1, id: it.id, real_need: r.need,
+      if (!done1(it.id)) return;
+      if (r.unknown) lines.push(Object.assign({}, base, { part: 1, id: it.id, real_need: null,
+        writer: null, dont_know: true, note: r.note || "", ms: r.ms || null }));
+      else lines.push(Object.assign({}, base, { part: 1, id: it.id, real_need: r.need,
         writer: r.w, note: r.note || "", ms: r.ms || null }));
     });
     P2.forEach(function (it) {
@@ -412,10 +412,10 @@
       if (done2(it.id)) lines.push(Object.assign({}, base, { part: 2, id: it.id,
         decomposition_ok: r.ok, note: r.note || "", ms: r.ms || null }));
     });
-    lines.push(Object.assign({}, base, { meta: { demo: S.demo, started: S.started, finished: S.finished,
+    lines.push(Object.assign({}, base, { meta: { started: S.started, finished: S.finished,
       n_part1: P1.length, n_part2: P2.length,
       scales: { real_need: "1=definitely not 2=probably not 3=not sure 4=probably yes 5=definitely yes",
-                writer: "expert|user|machine" } } }));
+                writer: "expert|user|machine", dont_know: "true = rater skipped it" } } }));
     return lines.map(function (l) { return JSON.stringify(l); });
   }
   function missing() { return (P1.length - count(P1, done1)) + (P2.length - count(P2, done2)); }
@@ -468,8 +468,10 @@
     P1.forEach(function (it) { ids1[it.id] = true; }); P2.forEach(function (it) { ids2[it.id] = true; });
     rows.forEach(function (r) {
       if (!r || r.build !== DATA.build || r.set !== SET.name) { skipped++; return; }
-      if (r.meta) { S.demo = r.meta.demo || S.demo; S.started = r.meta.started || S.started; return; }
-      if (r.part === 1 && ids1[r.id] && isNeed(r.real_need) && isWriter(r.writer)) {
+      if (r.meta) { S.started = r.meta.started || S.started; return; }
+      if (r.part === 1 && ids1[r.id] && r.dont_know === true) {
+        a1[r.id] = { unknown: true, note: r.note || "", ms: r.ms }; added++;
+      } else if (r.part === 1 && ids1[r.id] && isNeed(r.real_need) && isWriter(r.writer)) {
         a1[r.id] = { need: r.real_need, w: r.writer, note: r.note || "", ms: r.ms }; added++;
       } else if (r.part === 2 && ids2[r.id] && (r.decomposition_ok === 0 || r.decomposition_ok === 1)) {
         a2[r.id] = { ok: r.decomposition_ok, note: r.note || "", ms: r.ms }; added++;
@@ -498,6 +500,7 @@
     S.sawBridge = true; S.i2 = Math.max(0, nextOpen(P2, done2, P2.length - 1)); goto("part2");
   };
   $("reviewBtn").onclick = function () { S.i1 = 0; goto("part1"); };
+  $("dontKnowBtn").onclick = function () { if (SET) answerUnknown(); };
 
   Array.prototype.forEach.call(document.querySelectorAll(".opts"), function (group) {
     group.addEventListener("click", function (e) {
@@ -520,10 +523,6 @@
     };
   }
   $("note1").onchange = keepNote(1); $("note2").onchange = keepNote(2);
-  ["demoEdu:education", "demoEng:english", "demoBg:background"].forEach(function (pair) {
-    var p = pair.split(":");
-    $(p[0]).onchange = function () { var d = Object.assign({}, S.demo); d[p[1]] = $(p[0]).value; S.demo = d; save(); };
-  });
 
   $("exportBtn").onclick = $("exportBtn2").onclick = exportFile;
   $("copyBtn").onclick = $("copyBtn2").onclick = copyResults;
@@ -561,6 +560,7 @@
     if (S.stage === "part1") {
       if (NEED_KEYS[k]) { answer1("need", NEED_KEYS[k]); e.preventDefault(); }
       else if (WRITERS[k]) { answer1("w", WRITERS[k]); e.preventDefault(); }
+      else if (k === "d") { answerUnknown(); e.preventDefault(); }
     } else if (S.stage === "part2" && (k === "y" || k === "n")) {
       answer2(k === "y" ? 1 : 0); e.preventDefault();
     } else if (S.stage === "bridge" && k === "enter") { $("startP2").click(); }
