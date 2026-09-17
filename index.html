@@ -118,13 +118,13 @@
       <div id="rowN" class="q">
         <div class="lbl">a. Does this query represent a realistic informational need?</div>
         <div class="opts five" data-q="need">
-          <button data-v="1"><span class="main"><kbd>1</kbd></span><span class="sub">very unlikely</span></button>
-          <button data-v="2"><span class="main"><kbd>2</kbd></span><span class="sub">unlikely</span></button>
-          <button data-v="3"><span class="main"><kbd>3</kbd></span><span class="sub">not very likely</span></button>
-          <button data-v="4"><span class="main"><kbd>4</kbd></span><span class="sub">somewhat likely</span></button>
-          <button data-v="5"><span class="main"><kbd>5</kbd></span><span class="sub">very likely</span></button>
+          <button data-v="1"><span class="main"><kbd>1</kbd></span><span class="sub">Definitely not</span></button>
+          <button data-v="2"><span class="main"><kbd>2</kbd></span><span class="sub">Probably not</span></button>
+          <button data-v="3"><span class="main"><kbd>3</kbd></span><span class="sub">Not sure</span></button>
+          <button data-v="4"><span class="main"><kbd>4</kbd></span><span class="sub">Probably yes</span></button>
+          <button data-v="5"><span class="main"><kbd>5</kbd></span><span class="sub">Definitely yes</span></button>
         </div>
-        <div class="legend"><span>1 = very unlikely</span><span>5 = very likely</span></div>
+        <div class="legend"><span>1 = definitely not</span><span>5 = definitely yes</span></div>
       </div>
       <div id="rowW" class="q">
         <div class="lbl">b. Who most likely wrote it?</div>
@@ -414,7 +414,7 @@
     });
     lines.push(Object.assign({}, base, { meta: { demo: S.demo, started: S.started, finished: S.finished,
       n_part1: P1.length, n_part2: P2.length,
-      scales: { real_need: "1=very unlikely 2=unlikely 3=not very likely 4=somewhat likely 5=very likely",
+      scales: { real_need: "1=definitely not 2=probably not 3=not sure 4=probably yes 5=definitely yes",
                 writer: "expert|user|machine" } } }));
     return lines.map(function (l) { return JSON.stringify(l); });
   }
